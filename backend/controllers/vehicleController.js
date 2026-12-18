@@ -1,0 +1,353 @@
+const db = require("../config/db");
+
+const getAllVehicles = async (req, res) => {
+    try {
+        const [vehicles] = await db.query(`
+            SELECT
+                v.id,
+                v.vehicle_number,
+                v.vehicle_type,
+                v.driver_id,
+                d.driver_name,
+                v.status,
+                v.notes,
+                v.created_at
+            FROM vehicles v
+            LEFT JOIN drivers d
+            ON v.driver_id = d.id
+            ORDER BY v.id DESC
+        `);
+
+        res.status(200).json({
+            success: true,
+            message: "Vehicles retrieved successfully",
+            data: vehicles
+        });
+
+    } catch (error) {
+        console.error("Get vehicles error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+
+const createVehicle = async (req, res) => {
+    try {
+        const {
+            vehicle_number,
+            vehicle_type,
+            driver_id,
+            status,
+            notes
+        } = req.body;
+
+        if (!vehicle_number || !vehicle_type) {
+            return res.status(400).json({
+                success: false,
+                message: "Vehicle number and vehicle type are required"
+            });
+        }
+
+        const allowedStatuses = [
+            "Active",
+            "Inactive",
+            "Under Maintenance"
+        ];
+
+        const vehicleStatus = status || "Active";
+
+        if (!allowedStatuses.includes(vehicleStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid vehicle status"
+            });
+        }
+
+        if (
+            driver_id !== undefined &&
+            driver_id !== null &&
+            (!Number.isInteger(driver_id) || driver_id <= 0)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid driver ID"
+            });
+        }
+
+        if (driver_id !== undefined && driver_id !== null) {
+            const [driver] = await db.query(
+                "SELECT id FROM drivers WHERE id = ?",
+                [driver_id]
+            );
+
+            if (driver.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Selected driver does not exist"
+                });
+            }
+        }
+
+        const [result] = await db.query(
+            `INSERT INTO vehicles
+            (vehicle_number, vehicle_type, driver_id, status, notes)
+            VALUES (?, ?, ?, ?, ?)`,
+            [
+                vehicle_number.trim(),
+                vehicle_type.trim(),
+                driver_id ?? null,
+                vehicleStatus,
+                notes?.trim() || null
+            ]
+        );
+
+        res.status(201).json({
+            success: true,
+            message: "Vehicle created successfully",
+            vehicleId: result.insertId
+        });
+
+    } catch (error) {
+        console.error("Create vehicle error:", error);
+
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({
+                success: false,
+                message: "Vehicle number already exists"
+            });
+        }
+
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+// Update an existing vehicle
+const updateVehicle = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const {
+            vehicle_number,
+            vehicle_type,
+            driver_id,
+            status,
+            notes
+        } = req.body;
+
+        const vehicleId = Number(id);
+
+        if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid vehicle ID"
+            });
+        }
+
+        const [existingVehicle] = await db.query(
+            "SELECT id FROM vehicles WHERE id = ?",
+            [vehicleId]
+        );
+
+        if (existingVehicle.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Vehicle not found"
+            });
+        }
+
+        if (
+            typeof vehicle_number !== "string" ||
+            !vehicle_number.trim() ||
+            typeof vehicle_type !== "string" ||
+            !vehicle_type.trim()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Vehicle number and type are required"
+            });
+        }
+
+        const allowedStatuses = [
+            "Active",
+            "Inactive",
+            "Under Maintenance"
+        ];
+
+        if (!allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid vehicle status"
+            });
+        }
+
+        if (
+            driver_id !== null &&
+            (!Number.isInteger(driver_id) || driver_id <= 0)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid driver ID"
+            });
+        }
+
+        if (driver_id !== null) {
+            const [driver] = await db.query(
+                "SELECT id FROM drivers WHERE id = ?",
+                [driver_id]
+            );
+
+            if (driver.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Selected driver does not exist"
+                });
+            }
+        }
+
+        const [result] = await db.query(
+            `UPDATE vehicles
+             SET vehicle_number = ?,
+                 vehicle_type = ?,
+                 driver_id = ?,
+                 status = ?,
+                 notes = ?
+             WHERE id = ?`,
+            [
+                vehicle_number.trim(),
+                vehicle_type.trim(),
+                driver_id,
+                status,
+                notes?.trim() || null,
+                vehicleId
+            ]
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Vehicle updated successfully"
+        });
+
+    } catch (error) {
+        console.error("Update vehicle error:", error);
+
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({
+                success: false,
+                message: "Vehicle number already exists"
+            });
+        }
+
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+const deleteVehicle = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const vehicleId = Number(id);
+
+        if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid vehicle ID"
+            });
+        }
+
+        const [existingVehicle] = await db.query(
+            "SELECT id FROM vehicles WHERE id = ?",
+            [vehicleId]
+        );
+
+        if (existingVehicle.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Vehicle not found"
+            });
+        }
+
+        await db.query(
+            "DELETE FROM vehicles WHERE id = ?",
+            [vehicleId]
+        );
+
+
+        res.status(200).json({
+            success: true,
+            message: "Vehicle deleted successfully"
+        });
+
+    } catch (error) {
+        console.error("Delete vehicle error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+
+const getVehicleById = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const vehicleId = Number(id);
+
+        if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid vehicle ID"
+            });
+        }
+
+        const [vehicles] = await db.query(
+            `SELECT
+                v.id,
+                v.vehicle_number,
+                v.vehicle_type,
+                v.driver_id,
+                d.driver_name,
+                v.status,
+                v.notes,
+                v.created_at
+             FROM vehicles v
+             LEFT JOIN drivers d
+             ON v.driver_id = d.id
+             WHERE v.id = ?`,
+            [vehicleId]
+        );
+
+        if (vehicles.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Vehicle not found"
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: vehicles[0]
+        });
+
+    } catch (error) {
+        console.error("Get vehicle error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+module.exports = { getAllVehicles, createVehicle, updateVehicle, deleteVehicle, getVehicleById };
