@@ -2,6 +2,7 @@ const vehicleRoutes = require("./routes/vehicleRoutes");
 const express = require("express");
 const cors = require("cors");
 const db = require("./config/db");
+const driverRoutes = require("./routes/driverRoutes");
 
 require("dotenv").config();
 
@@ -11,6 +12,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/api/vehicles", vehicleRoutes);
+app.use("/api/drivers", driverRoutes);
 
 
 app.get("/", (req, res) => {
