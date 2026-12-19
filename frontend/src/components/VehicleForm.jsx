@@ -1,65 +1,96 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import SearchableDropdown from "./SearchableDropdown";
 
-function VehicleForm({ onVehicleAdded }) {
+function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
     const [vehicleNumber, setVehicleNumber] = useState("");
     const [vehicleType, setVehicleType] = useState("");
     const [selectedDriver, setSelectedDriver] = useState(null);
     const [status, setStatus] = useState("Active");
     const [notes, setNotes] = useState("");
 
-    
-const handleSubmit = async (e) => {
-    e.preventDefault();
+    // Load existing vehicle details when editing
+    useEffect(() => {
+        console.log("Editing vehicle received:", editingVehicle);
 
-    const vehicleData = {
-        vehicle_number: vehicleNumber,
-        vehicle_type: vehicleType,
-        driver_id: selectedDriver?.id || null,
-        status: status,
-        notes: notes
-    };
+        if (editingVehicle) {
+            setVehicleNumber(editingVehicle.vehicle_number || "");
+            setVehicleType(editingVehicle.vehicle_type || "");
+            setStatus(editingVehicle.status || "Active");
+            setNotes(editingVehicle.notes || "");
 
-    try {
-        const response = await fetch(
-            "http://localhost:5000/api/vehicles",
-            {
-                method: "POST",
+            setSelectedDriver(
+                editingVehicle.driver_id
+                    ? {
+                        id: editingVehicle.driver_id,
+                        driver_name: editingVehicle.driver_name
+                    }
+                    : null
+            );
+        }
+    }, [editingVehicle]);
+
+    // Add or update vehicle
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        const vehicleData = {
+            vehicle_number: vehicleNumber,
+            vehicle_type: vehicleType,
+            driver_id: selectedDriver ? selectedDriver.id : null,
+            status,
+            notes
+        };
+
+        const isEditing = Boolean(editingVehicle);
+
+        const url = isEditing
+            ? `http://localhost:5000/api/vehicles/${editingVehicle.id}`
+            : "http://localhost:5000/api/vehicles";
+
+        try {
+            const response = await fetch(url, {
+                method: isEditing ? "PUT" : "POST",
                 headers: {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify(vehicleData)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message || "Something went wrong");
             }
-        );
 
-        const result = await response.json();
+            alert(
+                isEditing
+                    ? "Vehicle updated successfully!"
+                    : "Vehicle added successfully!"
+            );
 
-        if (!response.ok) {
-            throw new Error(result.message || "Failed to save vehicle");
+            setVehicleNumber("");
+            setVehicleType("");
+            setSelectedDriver(null);
+            setStatus("Active");
+            setNotes("");
+
+            onVehicleAdded();
+
+            if (isEditing) {
+                onCancelEdit();
+            }
+
+        } catch (error) {
+            alert(error.message);
         }
-
-        alert("Vehicle added successfully!");
-        onVehicleAdded();
-
-        console.log("Saved vehicle:", result);
-
-        setVehicleNumber("");
-        setVehicleType("");
-        setSelectedDriver(null);
-        setStatus("Active");
-        setNotes("");
-
-    } catch (error) {
-        console.error("Save vehicle error:", error);
-        alert(error.message);
-    }
-};
-
+    };
 
     return (
         <div>
-            <h2>Add New Vehicle</h2>
+            <h2>
+                {editingVehicle ? "Edit Vehicle" : "Add New Vehicle"}
+            </h2>
 
             <form onSubmit={handleSubmit}>
                 <div>
@@ -67,9 +98,7 @@ const handleSubmit = async (e) => {
                     <input
                         type="text"
                         value={vehicleNumber}
-                        onChange={(e) =>
-                            setVehicleNumber(e.target.value)
-                        }
+                        onChange={(e) => setVehicleNumber(e.target.value)}
                         required
                     />
                 </div>
@@ -78,9 +107,7 @@ const handleSubmit = async (e) => {
                     <label>Vehicle Type</label>
                     <select
                         value={vehicleType}
-                        onChange={(e) =>
-                            setVehicleType(e.target.value)
-                        }
+                        onChange={(e) => setVehicleType(e.target.value)}
                         required
                     >
                         <option value="">Select Vehicle Type</option>
@@ -97,6 +124,7 @@ const handleSubmit = async (e) => {
 
                 <div>
                     <SearchableDropdown
+                        selectedDriver={selectedDriver}
                         onSelect={setSelectedDriver}
                     />
                 </div>
@@ -105,9 +133,7 @@ const handleSubmit = async (e) => {
                     <label>Status</label>
                     <select
                         value={status}
-                        onChange={(e) =>
-                            setStatus(e.target.value)
-                        }
+                        onChange={(e) => setStatus(e.target.value)}
                     >
                         <option value="Active">Active</option>
                         <option value="Inactive">Inactive</option>
@@ -121,13 +147,19 @@ const handleSubmit = async (e) => {
                     <label>Notes</label>
                     <textarea
                         value={notes}
-                        onChange={(e) =>
-                            setNotes(e.target.value)
-                        }
+                        onChange={(e) => setNotes(e.target.value)}
                     />
                 </div>
 
-                <button type="submit">Save Vehicle</button>
+                <button type="submit">
+                    {editingVehicle ? "Update Vehicle" : "Add Vehicle"}
+                </button>
+
+                {editingVehicle && (
+                    <button type="button" onClick={onCancelEdit}>
+                        Cancel
+                    </button>
+                )}
             </form>
         </div>
     );

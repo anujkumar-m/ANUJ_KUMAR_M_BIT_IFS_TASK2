@@ -1,7 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-function SearchableDropdown({ onSelect }) {
+function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
     const [searchTerm, setSearchTerm] = useState("");
     const [drivers, setDrivers] = useState([]);
     const [selectedDriver, setSelectedDriver] = useState(null);
@@ -18,11 +18,15 @@ function SearchableDropdown({ onSelect }) {
 
     const [retryKey, setRetryKey] = useState(0);
 
-    // Prevent multiple Load More requests
     const loadingMoreRef = useRef(false);
     const loadMoreControllerRef = useRef(null);
 
-    // First-page search
+    // Sync selected driver from parent component
+    useEffect(() => {
+        setSelectedDriver(selectedDriverProp || null);
+    }, [selectedDriverProp]);
+
+    // Search drivers
     useEffect(() => {
         const controller = new AbortController();
 
@@ -34,7 +38,6 @@ function SearchableDropdown({ onSelect }) {
         setLoadingMore(false);
         setLoadMoreError("");
 
-        // Cancel any previous Load More request
         loadMoreControllerRef.current?.abort();
         loadMoreControllerRef.current = null;
         loadingMoreRef.current = false;
@@ -62,6 +65,7 @@ function SearchableDropdown({ onSelect }) {
 
                 setError("Unable to load drivers. Please try again.");
                 setDrivers([]);
+
             } finally {
                 if (!controller.signal.aborted) {
                     setLoading(false);
@@ -80,7 +84,7 @@ function SearchableDropdown({ onSelect }) {
 
     }, [searchTerm, retryKey]);
 
-    // Select a driver
+    // Select driver
     const handleSelect = (driver) => {
         setSelectedDriver(driver);
         setSearchTerm("");
@@ -112,6 +116,7 @@ function SearchableDropdown({ onSelect }) {
 
         if (e.key === "ArrowDown") {
             e.preventDefault();
+
             setHighlightedIndex((prev) =>
                 Math.min(prev + 1, drivers.length - 1)
             );
@@ -119,6 +124,7 @@ function SearchableDropdown({ onSelect }) {
 
         if (e.key === "ArrowUp") {
             e.preventDefault();
+
             setHighlightedIndex((prev) =>
                 Math.max(prev - 1, 0)
             );
@@ -137,7 +143,7 @@ function SearchableDropdown({ onSelect }) {
         }
     };
 
-    // Load the next page
+    // Load more drivers
     const loadMoreDrivers = async () => {
         if (loadingMoreRef.current || !hasMore || loading) return;
 
@@ -163,9 +169,10 @@ function SearchableDropdown({ onSelect }) {
 
             const result = await response.json();
 
-            // Avoid adding duplicate drivers
             setDrivers((prev) => {
-                const existingIds = new Set(prev.map((driver) => driver.id));
+                const existingIds = new Set(
+                    prev.map((driver) => driver.id)
+                );
 
                 const newDrivers = result.data.filter(
                     (driver) => !existingIds.has(driver.id)
@@ -182,6 +189,7 @@ function SearchableDropdown({ onSelect }) {
                 console.error("Load more error:", error);
                 setLoadMoreError("Unable to load more drivers.");
             }
+
         } finally {
             if (loadMoreControllerRef.current === controller) {
                 loadingMoreRef.current = false;
@@ -216,7 +224,10 @@ function SearchableDropdown({ onSelect }) {
                 />
 
                 {selectedDriver && (
-                    <button type="button" onClick={handleClear}>
+                    <button
+                        type="button"
+                        onClick={handleClear}
+                    >
                         Clear
                     </button>
                 )}
@@ -283,7 +294,9 @@ function SearchableDropdown({ onSelect }) {
                                 </div>
                             ))}
 
-                        {loadingMore && <p>Loading more drivers...</p>}
+                        {loadingMore && (
+                            <p>Loading more drivers...</p>
+                        )}
 
                         {loadMoreError && (
                             <p>

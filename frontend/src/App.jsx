@@ -1,24 +1,39 @@
-
 import { useState } from "react";
 import VehicleForm from "./components/VehicleForm";
 import VehicleList from "./components/VehicleList";
 
 function App() {
     const [refreshKey, setRefreshKey] = useState(0);
+    const [editingVehicle, setEditingVehicle] = useState(null);
 
     const handleVehicleAdded = () => {
         setRefreshKey((prev) => prev + 1);
+    };
+
+    const handleEdit = (vehicle) => {
+        setEditingVehicle(vehicle);
+    };
+
+    const handleCancelEdit = () => {
+        setEditingVehicle(null);
     };
 
     return (
         <div style={{ padding: "30px" }}>
             <h1>Fleet Management System</h1>
 
-            <VehicleForm onVehicleAdded={handleVehicleAdded} />
+            <VehicleForm
+                onVehicleAdded={handleVehicleAdded}
+                editingVehicle={editingVehicle}
+                onCancelEdit={handleCancelEdit}
+            />
 
             <hr />
 
-            <VehicleList refreshKey={refreshKey} />
+            <VehicleList
+                refreshKey={refreshKey}
+                onEdit={handleEdit}
+            />
         </div>
     );
 }

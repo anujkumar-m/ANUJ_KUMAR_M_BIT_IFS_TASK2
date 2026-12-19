@@ -1,10 +1,43 @@
 
 import { useEffect, useState } from "react";
 
-function VehicleList({ refreshKey }) {
+function VehicleList({ refreshKey, onEdit }) {
     const [vehicles, setVehicles] = useState([]);
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+
+    const handleDelete = async (vehicleId) => {
+    const confirmDelete = window.confirm(
+        "Are you sure you want to delete this vehicle?"
+    );
+
+    if (!confirmDelete) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `http://localhost:5000/api/vehicles/${vehicleId}`,
+            {
+                method: "DELETE"
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Failed to delete vehicle");
+        }
+
+        alert("Vehicle deleted successfully!");
+
+        setRefreshTrigger((prev) => prev + 1);
+
+    } catch (error) {
+        alert(error.message);
+    }
+};
 
     const fetchVehicles = async () => {
         try {
@@ -33,7 +66,7 @@ function VehicleList({ refreshKey }) {
 
     useEffect(() => {
     fetchVehicles();
-    }, [refreshKey]);
+    }, [refreshKey, refreshTrigger]);
 
     if (loading) {
         return <p>Loading vehicles...</p>;
@@ -59,6 +92,7 @@ function VehicleList({ refreshKey }) {
                             <th>Assigned Driver</th>
                             <th>Status</th>
                             <th>Created Date</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
 
@@ -76,6 +110,14 @@ function VehicleList({ refreshKey }) {
                                     {new Date(
                                         vehicle.created_at
                                     ).toLocaleDateString()}
+                                </td>
+                                <td>
+                                    <button onClick={() => onEdit(vehicle)}>
+                                        Edit
+                                    </button>
+                                    <button onClick={() => handleDelete(vehicle.id)}>
+                                        Delete
+                                    </button>
                                 </td>
                             </tr>
                         ))}
