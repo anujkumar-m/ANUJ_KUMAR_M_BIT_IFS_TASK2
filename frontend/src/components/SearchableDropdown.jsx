@@ -1,10 +1,26 @@
 
 import { useEffect, useRef, useState } from "react";
 
-function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
+const vehicleTypes = [
+    "Bike",
+    "Bus",
+    "Car",
+    "Lorry",
+    "Mini Bus",
+    "Truck",
+    "Van"
+];
+
+function SearchableDropdown({
+    type = "driver",
+    onSelect,
+    selectedValue: selectedValueProp
+}) {
+    const isDriver = type === "driver";
+
     const [searchTerm, setSearchTerm] = useState("");
-    const [drivers, setDrivers] = useState([]);
-    const [selectedDriver, setSelectedDriver] = useState(null);
+    const [items, setItems] = useState([]);
+    const [selectedValue, setSelectedValue] = useState(null);
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -15,24 +31,40 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
     const [hasMore, setHasMore] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const [loadMoreError, setLoadMoreError] = useState("");
-
     const [retryKey, setRetryKey] = useState(0);
 
     const loadingMoreRef = useRef(false);
     const loadMoreControllerRef = useRef(null);
 
-    // Sync selected driver from parent component
+    // Sync selected value from parent
     useEffect(() => {
-        setSelectedDriver(selectedDriverProp || null);
-    }, [selectedDriverProp]);
+        setSelectedValue(selectedValueProp || null);
+    }, [selectedValueProp]);
 
-    // Search drivers
+    // Search vehicle types locally
     useEffect(() => {
+        if (isDriver) return;
+
+        const filteredTypes = vehicleTypes.filter((vehicle) =>
+            vehicle.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+
+        setItems(filteredTypes);
+        setLoading(false);
+        setError("");
+        setHasMore(false);
+        setHighlightedIndex(0);
+    }, [searchTerm, isDriver]);
+
+    // Search drivers through backend
+    useEffect(() => {
+        if (!isDriver) return;
+
         const controller = new AbortController();
 
         setLoading(true);
         setError("");
-        setDrivers([]);
+        setItems([]);
         setPage(1);
         setHasMore(false);
         setLoadingMore(false);
@@ -55,7 +87,9 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
 
                 const result = await response.json();
 
-                setDrivers(result.data);
+                if (controller.signal.aborted) return;
+
+                setItems(result.data);
                 setPage(1);
                 setHasMore(result.pagination.hasMore);
                 setHighlightedIndex(0);
@@ -64,7 +98,7 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
                 if (error.name === "AbortError") return;
 
                 setError("Unable to load drivers. Please try again.");
-                setDrivers([]);
+                setItems([]);
 
             } finally {
                 if (!controller.signal.aborted) {
@@ -81,20 +115,23 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
             loadMoreControllerRef.current = null;
             loadingMoreRef.current = false;
         };
+    }, [searchTerm, retryKey, isDriver]);
 
-    }, [searchTerm, retryKey]);
+    // Select item
+    const handleSelect = (item) => {
+        const value = isDriver
+            ? item
+            : item;
 
-    // Select driver
-    const handleSelect = (driver) => {
-        setSelectedDriver(driver);
+        setSelectedValue(value);
         setSearchTerm("");
         setIsOpen(false);
-        onSelect(driver);
+        onSelect(value);
     };
 
-    // Clear selected driver
+    // Clear selection
     const handleClear = () => {
-        setSelectedDriver(null);
+        setSelectedValue(null);
         setSearchTerm("");
         setIsOpen(false);
         onSelect(null);
@@ -109,22 +146,20 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
             return;
         }
 
-        if (drivers.length === 0 || loading) {
+        if (items.length === 0 || loading) {
             if (e.key === "Escape") setIsOpen(false);
             return;
         }
 
         if (e.key === "ArrowDown") {
             e.preventDefault();
-
             setHighlightedIndex((prev) =>
-                Math.min(prev + 1, drivers.length - 1)
+                Math.min(prev + 1, items.length - 1)
             );
         }
 
         if (e.key === "ArrowUp") {
             e.preventDefault();
-
             setHighlightedIndex((prev) =>
                 Math.max(prev - 1, 0)
             );
@@ -133,8 +168,8 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
         if (e.key === "Enter") {
             e.preventDefault();
 
-            if (drivers[highlightedIndex]) {
-                handleSelect(drivers[highlightedIndex]);
+            if (items[highlightedIndex]) {
+                handleSelect(items[highlightedIndex]);
             }
         }
 
@@ -145,7 +180,12 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
 
     // Load more drivers
     const loadMoreDrivers = async () => {
-        if (loadingMoreRef.current || !hasMore || loading) return;
+        if (
+            !isDriver ||
+            loadingMoreRef.current ||
+            !hasMore ||
+            loading
+        ) return;
 
         loadingMoreRef.current = true;
 
@@ -169,7 +209,9 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
 
             const result = await response.json();
 
-            setDrivers((prev) => {
+            if (controller.signal.aborted) return;
+
+            setItems((prev) => {
                 const existingIds = new Set(
                     prev.map((driver) => driver.id)
                 );
@@ -186,7 +228,6 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
 
         } catch (error) {
             if (error.name !== "AbortError") {
-                console.error("Load more error:", error);
                 setLoadMoreError("Unable to load more drivers.");
             }
 
@@ -199,22 +240,25 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
         }
     };
 
-    return (
-        <div style={{ width: "300px" }}>
-            <label>Assigned Driver</label>
+    const displayValue = isDriver
+        ? selectedValue?.driver_name
+        : selectedValue;
 
-            <div style={{ position: "relative" }}>
+    return (
+        <div className="searchable-dropdown">
+            <div className="searchable-input-wrapper">
                 <input
                     type="text"
                     placeholder={
-                        selectedDriver
-                            ? selectedDriver.driver_name
-                            : "Search driver..."
+                        displayValue ||
+                        (isDriver
+                            ? "Search driver..."
+                            : "Search vehicle type...")
                     }
                     value={searchTerm}
                     onChange={(e) => {
                         setSearchTerm(e.target.value);
-                        setSelectedDriver(null);
+                        setSelectedValue(null);
                         setHighlightedIndex(0);
                         setIsOpen(true);
                         onSelect(null);
@@ -223,7 +267,7 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
                     onKeyDown={handleKeyDown}
                 />
 
-                {selectedDriver && (
+                {selectedValue && (
                     <button
                         type="button"
                         onClick={handleClear}
@@ -231,87 +275,85 @@ function SearchableDropdown({ onSelect, selectedDriver: selectedDriverProp }) {
                         Clear
                     </button>
                 )}
+            </div>
 
-                {isOpen && (
-                    <div
-                        onScroll={(e) => {
-                            const element = e.currentTarget;
+            {isOpen && (
+                <div
+                    className="searchable-options"
+                    onScroll={(e) => {
+                        const element = e.currentTarget;
 
-                            const reachedBottom =
-                                element.scrollTop + element.clientHeight >=
-                                element.scrollHeight - 10;
+                        const reachedBottom =
+                            element.scrollTop + element.clientHeight >=
+                            element.scrollHeight - 10;
 
-                            if (reachedBottom) {
-                                loadMoreDrivers();
-                            }
-                        }}
-                        style={{
-                            border: "1px solid #ccc",
-                            background: "white",
-                            maxHeight: "200px",
-                            overflowY: "auto",
-                            padding: "8px"
-                        }}
-                    >
-                        {loading && <p>Searching...</p>}
+                        if (reachedBottom) {
+                            loadMoreDrivers();
+                        }
+                    }}
+                >
+                    {loading && <p>Searching...</p>}
 
-                        {!loading && error && (
-                            <p>
-                                {error}
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setRetryKey((prev) => prev + 1)
-                                    }
-                                >
-                                    Retry
-                                </button>
-                            </p>
-                        )}
+                    {!loading && error && (
+                        <p>
+                            {error}
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setRetryKey((prev) => prev + 1)
+                                }
+                            >
+                                Retry
+                            </button>
+                        </p>
+                    )}
 
-                        {!loading && !error && drivers.length === 0 && (
-                            <p>No drivers found</p>
-                        )}
+                    {!loading && !error && items.length === 0 && (
+                        <p>No results found</p>
+                    )}
 
-                        {!loading && !error &&
-                            drivers.map((driver, index) => (
+                    {!loading && !error &&
+                        items.map((item, index) => {
+                            const itemKey = isDriver ? item.id : item;
+                            const itemLabel = isDriver
+                                ? item.driver_name
+                                : item;
+
+                            return (
                                 <div
-                                    key={driver.id}
-                                    onClick={() => handleSelect(driver)}
+                                    key={itemKey}
+                                    className={
+                                        highlightedIndex === index
+                                            ? "searchable-option highlighted"
+                                            : "searchable-option"
+                                    }
+                                    onClick={() => handleSelect(item)}
                                     onMouseEnter={() =>
                                         setHighlightedIndex(index)
                                     }
-                                    style={{
-                                        padding: "8px",
-                                        cursor: "pointer",
-                                        background:
-                                            highlightedIndex === index
-                                                ? "#e5e7eb"
-                                                : "white"
-                                    }}
                                 >
-                                    {driver.driver_name}
+                                    {itemLabel}
                                 </div>
-                            ))}
+                            );
+                        })}
 
-                        {loadingMore && (
-                            <p>Loading more drivers...</p>
-                        )}
+                    {loadingMore && (
+                        <p>Loading more drivers...</p>
+                    )}
 
-                        {loadMoreError && (
-                            <p>
-                                {loadMoreError}
-                                <button
-                                    type="button"
-                                    onClick={loadMoreDrivers}
-                                >
-                                    Retry
-                                </button>
-                            </p>
-                        )}
-                    </div>
-                )}
-            </div>
+                    {loadMoreError && (
+                        <p>
+                            {loadMoreError}
+                            <button
+                                type="button"
+                                onClick={loadMoreDrivers}
+                            >
+                                Retry
+                            </button>
+                        </p>
+                    )}
+                </div>
+            )}
         </div>
     );
 }
