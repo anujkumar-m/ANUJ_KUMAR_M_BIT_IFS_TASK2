@@ -1,10 +1,12 @@
 import { useState } from "react";
 import VehicleForm from "./components/VehicleForm";
 import VehicleList from "./components/VehicleList";
+import VehicleDetails from "./components/VehicleDetails";
 
 function App() {
     const [refreshKey, setRefreshKey] = useState(0);
     const [editingVehicle, setEditingVehicle] = useState(null);
+    const [viewingVehicle, setViewingVehicle] = useState(null);
 
     const handleVehicleAdded = () => {
         setRefreshKey((prev) => prev + 1);
@@ -12,6 +14,9 @@ function App() {
 
     const handleEdit = (vehicle) => {
         setEditingVehicle(vehicle);
+    };
+    const handleView = (vehicle) => {
+        setViewingVehicle(vehicle);
     };
 
     const handleCancelEdit = () => {
@@ -30,10 +35,17 @@ function App() {
 
             <hr />
 
-            <VehicleList
+           <VehicleList
                 refreshKey={refreshKey}
                 onEdit={handleEdit}
+                onView={handleView}
             />
+            {viewingVehicle && (
+    <VehicleDetails
+        vehicle={viewingVehicle}
+        onClose={() => setViewingVehicle(null)}
+    />
+)}
         </div>
     );
 }

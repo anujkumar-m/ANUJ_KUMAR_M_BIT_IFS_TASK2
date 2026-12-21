@@ -1,9 +1,27 @@
 const db = require("../config/db");
 
+
 const getAllVehicles = async (req, res) => {
     try {
-        const [vehicles] = await db.query(`
-            SELECT
+        const searchTerm = (req.query.q || "").trim();
+
+        const page = Math.max(
+            1,
+            parseInt(req.query.page, 10) || 1
+        );
+
+        const limit = Math.min(
+            50,
+            Math.max(1, parseInt(req.query.limit, 10) || 30)
+        );
+
+        const offset = (page - 1) * limit;
+
+        const searchPattern = `${searchTerm}%`;
+
+
+        const [vehicles] = await db.query(
+            `SELECT
                 v.id,
                 v.vehicle_number,
                 v.vehicle_type,
@@ -14,13 +32,51 @@ const getAllVehicles = async (req, res) => {
                 v.created_at
             FROM vehicles v
             LEFT JOIN drivers d
-            ON v.driver_id = d.id
+                ON v.driver_id = d.id
+            WHERE
+                v.vehicle_number LIKE ?
+                OR v.vehicle_type LIKE ?
+                OR d.driver_name LIKE ?
             ORDER BY v.id DESC
-        `);
+            LIMIT ? OFFSET ?`,
+            [
+                searchPattern,
+                searchPattern,
+                searchPattern,
+                limit,
+                offset
+            ]
+        );
+
+        // Count all matching vehicles
+        const [countResult] = await db.query(
+            `SELECT COUNT(*) AS total
+             FROM vehicles v
+             LEFT JOIN drivers d
+                ON v.driver_id = d.id
+             WHERE
+                v.vehicle_number LIKE ?
+                OR v.vehicle_type LIKE ?
+                OR d.driver_name LIKE ?`,
+            [
+                searchPattern,
+                searchPattern,
+                searchPattern
+            ]
+        );
+
+        const total = countResult[0].total;
+        const hasMore = offset + vehicles.length < total;
 
         res.status(200).json({
             success: true,
             message: "Vehicles retrieved successfully",
+            pagination: {
+                page,
+                limit,
+                total,
+                hasMore
+            },
             data: vehicles
         });
 
@@ -33,6 +89,8 @@ const getAllVehicles = async (req, res) => {
         });
     }
 };
+
+
 
 
 const createVehicle = async (req, res) => {
