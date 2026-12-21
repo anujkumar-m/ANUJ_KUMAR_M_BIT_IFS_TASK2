@@ -1,19 +1,20 @@
 const express = require("express");
-
 const router = express.Router();
 
 const {
     getAllVehicles,
-    createVehicle, 
+    getVehicleSummary,
+    createVehicle,
     updateVehicle,
     deleteVehicle,
     getVehicleById
 } = require("../controllers/vehicleController");
 
 router.get("/", getAllVehicles);
+router.get("/summary", getVehicleSummary);
+router.get("/:id", getVehicleById);
 router.post("/", createVehicle);
 router.put("/:id", updateVehicle);
 router.delete("/:id", deleteVehicle);
-router.get("/:id", getVehicleById);
 
 module.exports = router;

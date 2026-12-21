@@ -6,11 +6,47 @@ function VehicleList({ refreshKey, onEdit, onView }) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [searchTerm, setSearchTerm] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
     const [page, setPage] = useState(1);
     const [hasMore, setHasMore] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const loadMoreLock = useRef(false);
     
+    const [summary, setSummary] = useState({
+        total: 0,
+        active: 0,
+        inactive: 0,
+        maintenance: 0
+    });
+
+    const [summaryLoading, setSummaryLoading] = useState(true);
+    
+    const fetchSummary = async () => {
+    try {
+        setSummaryLoading(true);
+
+        const response = await fetch(
+            "http://localhost:5000/api/vehicles/summary"
+        );
+
+        if (!response.ok) {
+            throw new Error("Failed to fetch summary");
+        }
+
+        const result = await response.json();
+
+        setSummary(result.data);
+
+    } catch (error) {
+        console.error("Summary error:", error);
+    } finally {
+        setSummaryLoading(false);
+    }
+};
+
+useEffect(() => {
+    fetchSummary();
+}, [refreshKey, refreshTrigger]);
 
     const handleDelete = async (vehicleId) => {
         const confirmDelete = window.confirm(
@@ -50,7 +86,7 @@ const fetchVehicles = async (search, pageNumber = 1) => {
         setError("");
 
         const response = await fetch(
-            `http://localhost:5000/api/vehicles?q=${encodeURIComponent(search)}&page=${pageNumber}&limit=30`
+            `http://localhost:5000/api/vehicles?q=${encodeURIComponent(search)}&status=${encodeURIComponent(statusFilter)}&page=${pageNumber}&limit=30`
         );
 
         if (!response.ok) {
@@ -114,12 +150,11 @@ useEffect(() => {
             setError("");
 
             const response = await fetch(
-                `http://localhost:5000/api/vehicles?q=${encodeURIComponent(searchTerm)}&page=1&limit=30`,
+                `http://localhost:5000/api/vehicles?q=${encodeURIComponent(searchTerm)}&status=${encodeURIComponent(statusFilter)}&page=1&limit=30`,
                 {
                     signal: controller.signal
                 }
             );
-
             if (!response.ok) {
                 throw new Error("Failed to fetch vehicles");
             }
@@ -147,28 +182,66 @@ useEffect(() => {
         controller.abort();
     };
 
-}, [refreshKey, refreshTrigger, searchTerm]);
+    
+
+}, [refreshKey, refreshTrigger, searchTerm, statusFilter]);
 
 
-    return (
-        <div>
-            <h2>Vehicle Records</h2>
+    
+return (
+    <div className="vehicle-list">
 
+        {/* Summary Cards */}
+        <div className="summary-grid">
+            {[
+                { label: "Total Vehicles", value: summary.total },
+                { label: "Active", value: summary.active },
+                { label: "Inactive", value: summary.inactive },
+                { label: "Under Maintenance", value: summary.maintenance }
+            ].map((item) => (
+                <div className="summary-card" key={item.label}>
+                    <h3>{item.label}</h3>
+                    <h2>
+                        {summaryLoading ? "Loading..." : item.value}
+                    </h2>
+                </div>
+            ))}
+        </div>
+
+        <h2>Vehicle Records</h2>
+
+        {/* Search and Filter */}
+        <div className="vehicle-toolbar">
             <input
+                className="vehicle-search"
                 type="text"
                 placeholder="Search by vehicle number, type or driver..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
             />
 
-            {loading ? (
-                <p>Loading vehicles...</p>
-            ) : error ? (
-                <p>{error}</p>
-            ) : vehicles.length === 0 ? (
-                <p>No matching vehicles found.</p>
-            ) : (
-                <table border="1" cellPadding="10">
+            <select
+                className="vehicle-filter"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+            >
+                <option value="">All Statuses</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+                <option value="Under Maintenance">Under Maintenance</option>
+            </select>
+        </div>
+
+        {/* Vehicle Table */}
+        {loading ? (
+            <p>Loading vehicles...</p>
+        ) : error ? (
+            <p>{error}</p>
+        ) : vehicles.length === 0 ? (
+            <p>No matching vehicles found.</p>
+        ) : (
+            <div className="vehicle-table-wrapper">
+                <table className="vehicle-table">
                     <thead>
                         <tr>
                             <th>ID</th>
@@ -190,52 +263,68 @@ useEffect(() => {
                                 <td>
                                     {vehicle.driver_name || "Not Assigned"}
                                 </td>
-                                <td>{vehicle.status}</td>
+
+                                <td>
+                                    <span className={`status-badge ${
+                                        vehicle.status === "Active"
+                                            ? "status-active"
+                                            : vehicle.status === "Inactive"
+                                            ? "status-inactive"
+                                            : "status-maintenance"
+                                    }`}>
+                                        {vehicle.status}
+                                    </span>
+                                </td>
+
                                 <td>
                                     {new Date(
                                         vehicle.created_at
                                     ).toLocaleDateString()}
                                 </td>
-                                <td>
+
+                                <td className="action-cell">
                                     <button
-    onClick={() => {
-        console.log("Selected vehicle:", vehicle);
-        onView(vehicle);
-    }}
->
-    View
-</button>
+                                        className="view-btn"
+                                        onClick={() => onView(vehicle)}
+                                    >
+                                        View
+                                    </button>
+
                                     <button
+                                        className="edit-btn"
                                         onClick={() => onEdit(vehicle)}
                                     >
                                         Edit
                                     </button>
 
                                     <button
-                                        onClick={() =>
-                                            handleDelete(vehicle.id)
-                                        }
+                                        className="delete-btn"
+                                        onClick={() => handleDelete(vehicle.id)}
                                     >
                                         Delete
                                     </button>
                                 </td>
                             </tr>
-                            
                         ))}
-                        
                     </tbody>
                 </table>
-            )}
-            {hasMore && (
-    <button
-        onClick={handleLoadMore}
-        disabled={loadingMore}
-    >
-        {loadingMore ? "Loading..." : "Load More"}
-    </button>
-)}
-        </div>
-    );
+            </div>
+        )}
+
+        {/* Load More */}
+        {hasMore && (
+            <button
+                className="load-more-btn"
+                onClick={handleLoadMore}
+                disabled={loadingMore}
+            >
+                {loadingMore ? "Loading..." : "Load More"}
+            </button>
+        )}
+
+    </div>
+);
+
 }
 
 export default VehicleList;

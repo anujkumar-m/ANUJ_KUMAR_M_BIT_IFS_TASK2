@@ -2,46 +2,84 @@
 function VehicleDetails({ vehicle, onClose }) {
     if (!vehicle) return null;
 
+    const details = [
+        { label: "Vehicle ID", value: vehicle.id },
+        { label: "Vehicle Number", value: vehicle.vehicle_number },
+        { label: "Vehicle Type", value: vehicle.vehicle_type },
+        {
+            label: "Assigned Driver",
+            value: vehicle.driver_name || "Not Assigned"
+        },
+        { label: "Status", value: vehicle.status },
+        {
+            label: "Notes",
+            value: vehicle.notes || "No notes available"
+        },
+        {
+            label: "Created Date",
+            value: vehicle.created_at
+                ? new Date(vehicle.created_at).toLocaleDateString()
+                : "Not available"
+        }
+    ];
+
+    const statusClass =
+        vehicle.status === "Active"
+            ? "status-active"
+            : vehicle.status === "Inactive"
+                ? "status-inactive"
+                : "status-maintenance";
+
     return (
-        <div style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: "100%",
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            zIndex: 1000
-        }}>
-            <div style={{
-                backgroundColor: "white",
-                color: "#222",
-                padding: "25px",
-                borderRadius: "10px",
-                width: "400px",
-                maxWidth: "90%",
-                boxShadow: "0 4px 15px rgba(0,0,0,0.2)"
-            }}>
-                <h2>Vehicle Details</h2>
+        <div className="modal-overlay" onClick={onClose}>
+            <div
+                className="details-modal"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="details-header">
+                    <div>
+                        <h2>Vehicle Details</h2>
+                        <p>Complete vehicle information</p>
+                    </div>
 
-                <p><strong>Vehicle ID:</strong> {vehicle.id}</p>
-                <p><strong>Vehicle Number:</strong> {vehicle.vehicle_number}</p>
-                <p><strong>Vehicle Type:</strong> {vehicle.vehicle_type}</p>
-                <p><strong>Assigned Driver:</strong> {vehicle.driver_name || "Not Assigned"}</p>
-                <p><strong>Status:</strong> {vehicle.status}</p>
-                <p><strong>Notes:</strong> {vehicle.notes || "No notes available"}</p>
-                <p>
-                    <strong>Created Date:</strong>{" "}
-                    {vehicle.created_at
-                        ? new Date(vehicle.created_at).toLocaleDateString()
-                        : "Not available"}
-                </p>
+                    <button
+                        className="modal-close-btn"
+                        onClick={onClose}
+                        type="button"
+                    >
+                        ×
+                    </button>
+                </div>
 
-                <button onClick={onClose}>
-                    Close
-                </button>
+                <div className="details-content">
+                    {details.map((item) => (
+                        <div className="details-row" key={item.label}>
+                            <span className="details-label">
+                                {item.label}
+                            </span>
+
+                            <span className="details-value">
+                                {item.label === "Status" ? (
+                                    <span className={`status-badge ${statusClass}`}>
+                                        {item.value}
+                                    </span>
+                                ) : (
+                                    item.value
+                                )}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="details-footer">
+                    <button
+                        className="details-close-btn"
+                        onClick={onClose}
+                        type="button"
+                    >
+                        Close
+                    </button>
+                </div>
             </div>
         </div>
     );

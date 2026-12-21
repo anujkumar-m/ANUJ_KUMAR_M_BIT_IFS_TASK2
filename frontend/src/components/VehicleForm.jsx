@@ -10,7 +10,6 @@ function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
     const [notes, setNotes] = useState("");
     const [errors, setErrors] = useState({});
 
-    // Populate form when editing
     useEffect(() => {
         setErrors({});
 
@@ -33,7 +32,6 @@ function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
         }
     }, [editingVehicle]);
 
-    // Reset form fields
     const resetForm = () => {
         setVehicleNumber("");
         setVehicleType("");
@@ -43,13 +41,11 @@ function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
         setErrors({});
     };
 
-    // Validate form fields
     const validateForm = () => {
         const newErrors = {};
 
         const formattedNumber = vehicleNumber.trim().toUpperCase();
 
-        // Vehicle Number validation
         if (!formattedNumber) {
             newErrors.vehicleNumber = "Vehicle number is required.";
         } else {
@@ -62,8 +58,7 @@ function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
             }
         }
 
-        // Vehicle Type validation
-        if (!vehicleType) {
+        if (!vehicleType.trim()) {
             newErrors.vehicleType = "Please select a vehicle type.";
         }
 
@@ -72,13 +67,10 @@ function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
         return Object.keys(newErrors).length === 0;
     };
 
-    // Submit form
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!validateForm()) {
-            return;
-        }
+        if (!validateForm()) return;
 
         const vehicleData = {
             vehicle_number: vehicleNumber.trim().toUpperCase(),
@@ -108,15 +100,12 @@ function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
             if (!response.ok) {
                 if (response.status === 409) {
                     setErrors({
-                        vehicleNumber:
-                            "This vehicle number already exists."
+                        vehicleNumber: "This vehicle number already exists."
                     });
                     return;
                 }
 
-                throw new Error(
-                    result.message || "Something went wrong"
-                );
+                throw new Error(result.message || "Something went wrong");
             }
 
             alert(
@@ -126,103 +115,91 @@ function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
             );
 
             resetForm();
-
             onVehicleAdded();
-
-            if (isEditing) {
-                onCancelEdit();
-            }
 
         } catch (error) {
             alert(error.message);
         }
     };
 
-    return (
-        <div>
-            <h2>
-                {editingVehicle ? "Edit Vehicle" : "Add New Vehicle"}
-            </h2>
+    
+
+return (
+    <div className="modal-overlay" onClick={onCancelEdit}>
+        <div
+            className="vehicle-modal"
+            onClick={(e) => e.stopPropagation()}
+        >
+            <div className="modal-header">
+                <div>
+                    <h2>
+                        {editingVehicle ? "Edit Vehicle" : "Add New Vehicle"}
+                    </h2>
+                    <p className="modal-subtitle">
+                        {editingVehicle
+                            ? "Update the vehicle information."
+                            : "Enter the details to register a new vehicle."}
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    className="modal-close-btn"
+                    onClick={onCancelEdit}
+                >
+                    ×
+                </button>
+            </div>
 
             <form onSubmit={handleSubmit}>
-
-                {/* Vehicle Number */}
-                <div>
-                    <label>Vehicle Number</label>
-
+                <div className="form-group">
+                    <label>Vehicle Number *</label>
                     <input
                         type="text"
                         value={vehicleNumber}
-                        onChange={(e) => {
-                            setVehicleNumber(e.target.value);
-
-                            setErrors((prev) => ({
-                                ...prev,
-                                vehicleNumber: ""
-                            }));
-                        }}
+                        onChange={(e) => setVehicleNumber(e.target.value)}
                         placeholder="Example: TN 38 AB 1234"
                     />
-
                     {errors.vehicleNumber && (
-                        <p style={{ color: "red" }}>
-                            {errors.vehicleNumber}
-                        </p>
+                        <p className="form-error">{errors.vehicleNumber}</p>
                     )}
                 </div>
 
-                {/* Vehicle Type */}
-                <div>
-                    <label>Vehicle Type</label>
-
-                    <select
+                <div className="form-group">
+                    <label>Vehicle Type *</label>
+                    <input
+                        type="text"
+                        list="vehicle-types"
                         value={vehicleType}
-                        onChange={(e) => {
-                            setVehicleType(e.target.value);
+                        onChange={(e) => setVehicleType(e.target.value)}
+                        placeholder="Search or select vehicle type"
+                    />
 
-                            setErrors((prev) => ({
-                                ...prev,
-                                vehicleType: ""
-                            }));
-                        }}
-                    >
-                        <option value="">Select Vehicle Type</option>
-                        <option value="Truck">Truck</option>
-                        <option value="Van">Van</option>
-                        <option value="Bus">Bus</option>
-                        <option value="Car">Car</option>
-                        <option value="Mini Truck">Mini Truck</option>
-                        <option value="Tanker">Tanker</option>
-                        <option value="Pickup">Pickup</option>
-                        <option value="Lorry">Lorry</option>
-                    </select>
+                    <datalist id="vehicle-types">
+                        <option value="Car" />
+                        <option value="Bus" />
+                        <option value="Truck" />
+                        <option value="Van" />
+                        <option value="Bike" />
+                        <option value="Mini Bus" />
+                        <option value="Lorry" />
+                    </datalist>
 
                     {errors.vehicleType && (
-                        <p style={{ color: "red" }}>
-                            {errors.vehicleType}
-                        </p>
+                        <p className="form-error">{errors.vehicleType}</p>
                     )}
                 </div>
 
-                {/* Assigned Driver */}
-                <div>
+                <div className="form-group">
+                    <label>Assigned Driver</label>
                     <SearchableDropdown
                         selectedDriver={selectedDriver}
-                        onSelect={(driver) => {
-                            setSelectedDriver(driver);
-
-                            setErrors((prev) => ({
-                                ...prev,
-                                driver: ""
-                            }));
-                        }}
+                        onSelect={setSelectedDriver}
                     />
                 </div>
 
-                {/* Status */}
-                <div>
+                <div className="form-group">
                     <label>Status</label>
-
                     <select
                         value={status}
                         onChange={(e) => setStatus(e.target.value)}
@@ -235,35 +212,34 @@ function VehicleForm({ onVehicleAdded, editingVehicle, onCancelEdit }) {
                     </select>
                 </div>
 
-                {/* Notes */}
-                <div>
-                    <label>Notes</label>
-
+                <div className="form-group">
+                    <label>Notes (Optional)</label>
                     <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="Enter additional notes"
+                        rows="3"
                     />
                 </div>
 
-                {/* Submit */}
-                <button type="submit">
-                    {editingVehicle ? "Update Vehicle" : "Add Vehicle"}
-                </button>
-
-                {/* Cancel */}
-                {editingVehicle && (
+                <div className="form-actions">
                     <button
                         type="button"
+                        className="form-cancel-btn"
                         onClick={onCancelEdit}
                     >
                         Cancel
                     </button>
-                )}
 
+                    <button type="submit" className="form-submit-btn">
+                        {editingVehicle ? "Update Vehicle" : "Add Vehicle"}
+                    </button>
+                </div>
             </form>
         </div>
-    );
+    </div>
+);
+
 }
 
 export default VehicleForm;
