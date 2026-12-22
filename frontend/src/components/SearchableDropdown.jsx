@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 
 const vehicleTypes = [
-    "Bike",
     "Bus",
     "Car",
     "Lorry",
-    "Mini Bus",
+    "Mini Truck",
+    "Pickup",
+    "Tanker",
     "Truck",
     "Van"
 ];
